@@ -1445,9 +1445,17 @@ def build_gpos(font, new_marks):
         kaf_lookups.append(len(lookups))
         lookups.append(otl.buildLookup(sts, flags=0x10, markFilterSet=len(sets.Coverage) - 1))
         print('final kaf with dagesh: vowel dy', dy)
-    gpos.LookupList.LookupCount = len(lookups)
     print('subtables: total', sum(len(l.SubTable) for l in lookups), 'ctx', sum(len(lookups[i].SubTable) for i in ctx_lookups),
           'adv', sum(len(lookups[i].SubTable) for i in adv_lookups) + n_inner, 'lookups', len(lookups))
+    # the same rules in a form HarfBuzz rejects quickly (see split_lookups.py)
+    import split_lookups
+    for i in adv_lookups:
+        split_lookups.split_lookup(lookups, i, [('bt', 0), ('bt', 1)], gm)
+    for i in ctx_lookups + hol_lookups + tn_lookups:
+        split_lookups.to_classes(lookups, i, gm)
+    gpos.LookupList.LookupCount = len(lookups)
+    print('after splitting: mark lookups', sum(len(lookups[i].SubTable) for i in
+          [i_mb] + ctx_lookups + hol_lookups + kaf_lookups + adv_lookups + tn_lookups), 'subtables, lookups', len(lookups))
     for fr in gpos.FeatureList.FeatureRecord:
         if fr.FeatureTag == 'mark':
             fr.Feature.LookupListIndex += [i_mb] + ctx_lookups + hol_lookups + kaf_lookups + adv_lookups + tn_lookups
